@@ -1,0 +1,280 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: MedTriage AI API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: triage
+    description: Clinical triage operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /triage:
+    post:
+      operationId: submitTriage
+      tags: [triage]
+      summary: Submit triage analysis
+      description: Analyse patient symptoms via text, audio transcription, and image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TriageRequest"
+      responses:
+        "200":
+          description: Triage report generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TriageReport"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /triage/transcribe:
+    post:
+      operationId: transcribeAudio
+      tags: [triage]
+      summary: Transcribe audio to text
+      description: Send audio file as base64 and receive transcript
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranscribeRequest"
+      responses:
+        "200":
+          description: Transcription result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscribeResponse"
+
+  /triage/vision:
+    post:
+      operationId: analyzeImage
+      tags: [triage]
+      summary: Analyse a clinical image
+      description: Send image as base64 and get clinical visual observation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisionRequest"
+      responses:
+        "200":
+          description: Vision observation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisionResponse"
+
+  /triage/patients:
+    get:
+      operationId: getPatientQueue
+      tags: [triage]
+      summary: Get physician patient queue
+      description: Returns list of patients awaiting triage
+      responses:
+        "200":
+          description: Patient list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PatientQueueItem"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    TriageRequest:
+      type: object
+      properties:
+        text_input:
+          type: string
+          nullable: true
+        audio_base64:
+          type: string
+          nullable: true
+          description: Base64-encoded audio file (webm or wav)
+        image_base64:
+          type: string
+          nullable: true
+          description: Base64-encoded image file
+        age:
+          type: string
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        known_conditions:
+          type: string
+          nullable: true
+
+    Differential:
+      type: object
+      properties:
+        rank:
+          type: integer
+        condition:
+          type: string
+        rationale:
+          type: string
+        confidence:
+          type: integer
+          description: 0-100
+      required:
+        - rank
+        - condition
+        - rationale
+        - confidence
+
+    TriageReport:
+      type: object
+      properties:
+        chief_complaint:
+          type: string
+        duration:
+          type: string
+          nullable: true
+        severity:
+          type: integer
+          nullable: true
+          description: 1-10
+        red_flags:
+          type: array
+          items:
+            type: string
+        symptom_tags:
+          type: array
+          items:
+            type: string
+        image_observation:
+          type: string
+          nullable: true
+        differentials:
+          type: array
+          items:
+            $ref: "#/components/schemas/Differential"
+        investigations:
+          type: array
+          items:
+            type: string
+        disclaimer:
+          type: string
+        patient_age:
+          type: string
+          nullable: true
+        patient_gender:
+          type: string
+          nullable: true
+        known_conditions:
+          type: string
+          nullable: true
+      required:
+        - chief_complaint
+        - red_flags
+        - symptom_tags
+        - differentials
+        - investigations
+        - disclaimer
+
+    TranscribeRequest:
+      type: object
+      properties:
+        audio_base64:
+          type: string
+          description: Base64-encoded audio (webm/wav)
+        mime_type:
+          type: string
+          nullable: true
+      required:
+        - audio_base64
+
+    TranscribeResponse:
+      type: object
+      properties:
+        transcript:
+          type: string
+      required:
+        - transcript
+
+    VisionRequest:
+      type: object
+      properties:
+        image_base64:
+          type: string
+          description: Base64-encoded image
+        mime_type:
+          type: string
+          nullable: true
+      required:
+        - image_base64
+
+    VisionResponse:
+      type: object
+      properties:
+        observation:
+          type: string
+      required:
+        - observation
+
+    PatientQueueItem:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        complaint:
+          type: string
+        time:
+          type: string
+        status:
+          type: string
+          enum: [pending, reviewed, escalated]
+      required:
+        - id
+        - label
+        - complaint
+        - time
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
